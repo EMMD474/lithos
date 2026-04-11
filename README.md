@@ -1,96 +1,107 @@
 # obsidian-sync
 
-A public, self-hosted tooling kit for syncing Obsidian vaults across devices using Git.
+A cross-platform, self-hosted Obsidian vault sync tool powered by Git.
 
-**Your vault data stays in a separate private repository** — this repo contains only scripts and documentation, so it is safe to fork and share.
+**Your vault data stays in a separate private repository** — this repo is safe to fork, share, and modify.
 
 ---
 
 ## How It Works
 
 ```
-[This repo — public]      scripts + docs only, zero personal data
-[Your vaults repo — private]  your actual Obsidian notes, synced via Git
+[This repo — public]          CLI tool source + sync scripts + docs
+[Your vaults repo — private]  your Obsidian notes, synced via Git
 ```
 
-`setup.sh` (run once after cloning) creates your private vaults repo wherever you choose, links the two repos via a local config file, and installs a cron job. After that, `sync.sh` runs automatically on a schedule to push and pull changes.
+A Go CLI (`obsync`) handles interactive setup and config. Lightweight Bash/Batch scripts handle automatic background sync via the OS scheduler (cron on Linux/macOS, Task Scheduler on Windows).
+
+---
+
+## Stack
+
+| Component | Technology |
+|-----------|-----------|
+| Setup CLI | Go + [Cobra](https://github.com/spf13/cobra) |
+| Linux/macOS sync | Bash (`scripts/sync.sh`) |
+| Windows sync | Batch (`scripts/sync.bat`) |
+| Scheduler | cron (Linux/macOS) · Task Scheduler (Windows) |
+| Vault storage | Your own private Git repo |
+
+---
+
+## Install
+
+**Option A — via Go toolchain (recommended)**
+```bash
+go install github.com/<user>/obsidian-sync/cmd/obsync@latest
+```
+
+**Option B — build from source**
+```bash
+git clone <this-repo-url>
+cd obsidian-sync
+go build -o obsync ./cmd/obsync
+```
 
 ---
 
 ## Quick Start
 
-### 1. Clone this repo
-
 ```bash
-git clone <this-repo-url> ~/obsidian-sync
+obsync init
 ```
 
-### 2. Make scripts executable
+The interactive setup will:
+1. Ask where to store your vaults (default: `~/obsidian-vaults`)
+2. Ask for the URL of your private vaults Git repo
+3. Scaffold the vaults repo and push an initial commit
+4. Check for an SSH key (required for unattended sync)
+5. Install a cron job (Linux/macOS) or Task Scheduler task (Windows)
 
-```bash
-chmod +x ~/obsidian-sync/setup.sh ~/obsidian-sync/sync.sh
-```
+Then open Obsidian and add a vault pointing to any subdirectory inside your vaults directory.
 
-### 3. Run setup
+---
 
-```bash
-~/obsidian-sync/setup.sh
-```
+## Commands
 
-Setup will:
-- Ask where you want your vaults stored (e.g. `~/obsidian-vaults`)
-- Initialise a Git repo there with an Obsidian-appropriate `.gitignore`
-- Ask for the URL of your **private** remote repo and push the initial commit
-- Write a local config to `~/.obsidian-sync.conf`
-- Install a cron job to sync automatically
-
-### 4. Open Obsidian
-
-Add a vault pointing to a subdirectory inside your vaults directory:
-
-```
-~/obsidian-vaults/<vault-name>/
-```
-
-### 5. Monitor sync activity
-
-```bash
-tail -f ~/.obsidian-sync.log
-```
+| Command | Description |
+|---------|-------------|
+| `obsync init` | One-time interactive setup |
+| `obsync sync` | Manually trigger a sync now |
+| `obsync status` | Show config, scheduler, last sync, pending changes |
+| `obsync vault add <name>` | Create a new vault subdirectory |
+| `obsync vault list` | List all vaults |
+| `obsync config show` | Print current config |
+| `obsync config set <key> <value>` | Update a config value |
+| `obsync scheduler install` | (Re-)install the OS scheduler entry |
+| `obsync scheduler remove` | Remove the OS scheduler entry |
 
 ---
 
 ## Adding a New Device
 
-1. Install Git and Obsidian.
-2. Clone this public repo and repeat steps 2–4 above.
-3. When prompted for the remote URL during setup, use the same private vaults repo URL — setup will pull your existing vault data down automatically.
+```bash
+# install obsync (see Install above), then:
+obsync init
+# enter the same private vaults repo URL — your notes will be pulled automatically
+```
 
 ---
 
 ## SSH Authentication
 
-Cron runs without a terminal so password auth will not work. Set up an SSH key and register it with your Git host:
+Cron and Task Scheduler run without a terminal — SSH key auth is required:
 
 ```bash
-ssh-keygen -t ed25519 -C "obsidian-sync"
-cat ~/.ssh/id_ed25519.pub   # add to GitHub/Gitea SSH key settings
-ssh -T git@github.com       # verify before relying on cron
+ssh-keygen -t ed25519 -C "obsidian-sync-$(hostname)"
+cat ~/.ssh/id_ed25519.pub   # add this to your Git host's SSH key settings
+ssh -T git@github.com       # verify before relying on the scheduler
 ```
 
----
-
-## Files
-
-| File | Purpose |
-|------|---------|
-| `setup.sh` | One-time setup: creates vaults repo, installs cron |
-| `sync.sh` | Periodic sync: pull → commit → push (run by cron) |
-| `design.md` | Full design document and architecture details |
-| `~/.obsidian-sync.conf` | Local config (path to your vaults repo, not in this repo) |
+`obsync init` will warn you if no SSH key is detected.
 
 ---
 
 ## More Details
 
-See [design.md](design.md) for the full architecture, conflict resolution guide, security notes, and future ideas.
+See [design.md](design.md) for the full architecture, script internals, conflict resolution, and security notes.
