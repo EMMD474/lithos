@@ -440,6 +440,19 @@ ssh -T git@github.com   # verify before relying on the scheduler
 
 ---
 
+## Tool Name Candidates
+
+| Name | Notes |
+|------|-------|
+| `obsync` | Short for "obsidian sync", already used throughout this doc — check pkg.go.dev for conflicts |
+| `lithos` | Greek for stone (obsidian is volcanic glass) — unique, unlikely to conflict, reads well as a CLI command |
+| `vaultsync` | Most self-documenting — anyone reading a crontab immediately knows what it does |
+| `obsctl` | Follows the `*ctl` convention (kubectl, systemctl) — signals a control/management tool |
+
+> Verify the chosen name is not already taken on [pkg.go.dev](https://pkg.go.dev) and GitHub before finalising.
+
+---
+
 ## Future Ideas
 
 - `obsync vault remove <name>` — safely archive and remove a vault.
