@@ -29,17 +29,38 @@ A Go CLI (`lithos`) handles interactive setup and config. Lightweight Bash/Batch
 
 ---
 
+## Structure
+
+```
+lithos/
+├── cmd/lithos/main.go         CLI entry point
+├── internal/
+│   ├── config/                config read/write (JSON)
+│   ├── git/                   git operations wrapper
+│   ├── scheduler/             cron (Linux) / Task Scheduler (Windows)
+│   └── vault/                 vault directory management
+├── scripts/
+│   ├── sync.sh                Linux/macOS cron sync script
+│   └── sync.bat               Windows Task Scheduler sync script
+├── design.md                  full design document
+└── README.md
+```
+
+`~/.config/obsidian-sync/config.json` — written by `lithos init`, never committed to this repo.
+
+---
+
 ## Install
 
 **Option A — via Go toolchain (recommended)**
 ```bash
-go install github.com/<user>/lithos/cmd/lithos@latest
+go install github.com/EMMD474/lithos/cmd/lithos@latest
 ```
 
 **Option B — build from source**
 ```bash
-git clone <this-repo-url>
-cd obsidian-sync
+git clone https://github.com/EMMD474/lithos.git
+cd lithos
 go build -o lithos ./cmd/lithos
 ```
 
@@ -93,7 +114,7 @@ lithos init
 Cron and Task Scheduler run without a terminal — SSH key auth is required:
 
 ```bash
-ssh-keygen -t ed25519 -C "obsidian-sync-$(hostname)"
+ssh-keygen -t ed25519 -C "lithos-$(hostname)"
 cat ~/.ssh/id_ed25519.pub   # add this to your Git host's SSH key settings
 ssh -T git@github.com       # verify before relying on the scheduler
 ```
