@@ -6,7 +6,7 @@ This project is a **public** tooling repository for syncing Obsidian vaults acro
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| CLI setup tool (`obsync`) | Go + Cobra | Interactive setup, config management, vault management |
+| CLI setup tool (`lithos`) | Go + Cobra | Interactive setup, config management, vault management |
 | Sync scripts | Bash (Linux/macOS), Batch (Windows) | Lightweight sync execution invoked by the OS scheduler |
 
 Your actual vault data lives in a **separate private Git repository** — this repo contains zero personal data and is safe to publish.
@@ -20,7 +20,7 @@ Your actual vault data lives in a **separate private Git repository** — this r
 [Private repo]  <user-chosen path>   — actual Obsidian vault data only
 ```
 
-The Go CLI (`obsync`) writes a local config file on first run. The sync scripts read this config. Neither the config nor the vault data ever touches the public repo.
+The Go CLI (`lithos`) writes a local config file on first run. The sync scripts read this config. Neither the config nor the vault data ever touches the public repo.
 
 ---
 
@@ -40,7 +40,7 @@ The Go CLI (`obsync`) writes a local config file on first run. The sync scripts 
 ```
 obsidian-sync/
 ├── cmd/
-│   └── obsync/
+│   └── lithos/
 │       └── main.go              # CLI entry point
 ├── internal/
 │   ├── config/                  # Config read/write (JSON)
@@ -71,15 +71,15 @@ obsidian-sync/
 **Distribution options (user's choice):**
 ```bash
 # Option A — install via Go toolchain (recommended)
-go install github.com/<user>/obsidian-sync/cmd/obsync@latest
+go install github.com/<user>/lithos/cmd/lithos@latest
 
 # Option B — clone and build
 git clone <repo-url>
 cd obsidian-sync
-go build -o obsync ./cmd/obsync
+go build -o lithos ./cmd/lithos
 ```
 
-After either option, `obsync` is available as a system command.
+After either option, `lithos` is available as a system command.
 
 ### Bash (`sync.sh`) — Linux / macOS
 
@@ -97,9 +97,9 @@ After either option, `obsync` is available as a system command.
 
 ---
 
-## `obsync` CLI — Subcommands
+## `lithos` CLI — Subcommands
 
-### `obsync init`
+### `lithos init`
 
 One-time interactive setup. Guides the user through:
 
@@ -112,27 +112,27 @@ One-time interactive setup. Guides the user through:
 7. **Install scheduler** — detects the OS and installs cron (Linux/macOS) or a Task Scheduler task (Windows) automatically.
 8. **Write config** — saves everything to `~/.config/obsidian-sync/config.json`.
 
-Re-running `obsync init` is safe — it detects existing state and skips steps already done.
+Re-running `lithos init` is safe — it detects existing state and skips steps already done.
 
 ---
 
-### `obsync sync`
+### `lithos sync`
 
 Manually trigger a sync. Identical logic to the cron/Task Scheduler scripts but invoked on demand. Useful for Windows users who want an immediate sync, or for testing.
 
 ```
-obsync sync
-obsync sync --verbose     # print each git operation
+lithos sync
+lithos sync --verbose     # print each git operation
 ```
 
 ---
 
-### `obsync status`
+### `lithos status`
 
 Show the current state of the sync setup at a glance:
 
 ```
-obsync status
+lithos status
 ```
 
 Output example:
@@ -148,12 +148,12 @@ Pending:   2 uncommitted files
 
 ---
 
-### `obsync vault add <name>`
+### `lithos vault add <name>`
 
 Create a new vault subdirectory inside the vaults repo:
 
 ```
-obsync vault add work-notes
+lithos vault add work-notes
 ```
 
 - Creates `<vaults-dir>/work-notes/`
@@ -162,31 +162,31 @@ obsync vault add work-notes
 
 ---
 
-### `obsync vault list`
+### `lithos vault list`
 
 List all vaults (subdirectories) in the vaults repo.
 
 ---
 
-### `obsync config`
+### `lithos config`
 
 View or edit the current config:
 
 ```
-obsync config show
-obsync config set sync-interval 10
-obsync config set vaults-dir /new/path
+lithos config show
+lithos config set sync-interval 10
+lithos config set vaults-dir /new/path
 ```
 
 ---
 
-### `obsync scheduler install` / `obsync scheduler remove`
+### `lithos scheduler install` / `lithos scheduler remove`
 
 Explicitly install or remove the OS scheduler entry without re-running full init.
 
 ```
-obsync scheduler install --interval 10
-obsync scheduler remove
+lithos scheduler install --interval 10
+lithos scheduler remove
 ```
 
 ---
@@ -210,7 +210,7 @@ Location: `~/.config/obsidian-sync/config.json` (Linux/macOS) / `%APPDATA%\obsid
 
 ---
 
-## Sync Logic (shared between `obsync sync`, `sync.sh`, `sync.bat`)
+## Sync Logic (shared between `lithos sync`, `sync.sh`, `sync.bat`)
 
 ```
 1. Load config — exit with clear error if missing (setup not run)
@@ -224,10 +224,10 @@ Location: `~/.config/obsidian-sync/config.json` (Linux/macOS) / `%APPDATA%\obsid
 7. log success with timestamp
 ```
 
-The Bash and Batch scripts implement this directly (no Go dependency at runtime). The `obsync sync` command runs the same logic through Go. This means:
+The Bash and Batch scripts implement this directly (no Go dependency at runtime). The `lithos sync` command runs the same logic through Go. This means:
 - Linux/macOS: cron calls `sync.sh` (no Go required after setup)
 - Windows: Task Scheduler calls `sync.bat` (no Go required after setup)
-- Both platforms: `obsync sync` works anywhere for manual runs
+- Both platforms: `lithos sync` works anywhere for manual runs
 
 ---
 
@@ -245,7 +245,7 @@ TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 
 log() { echo "[$TIMESTAMP] $*" >> "$LOG"; }
 
-[ -f "$CONF" ] || { echo "Config not found. Run: obsync init" >&2; exit 1; }
+[ -f "$CONF" ] || { echo "Config not found. Run: lithos init" >&2; exit 1; }
 
 cd "$VAULTS_DIR"
 log "--- Sync start ---"
@@ -330,17 +330,17 @@ echo [%TIMESTAMP%] --- Sync complete --- >> "%LOG%"
 
 ### Linux / macOS — cron
 
-`obsync scheduler install` runs:
+`lithos scheduler install` runs:
 
 ```bash
-( crontab -l 2>/dev/null | grep -v "obsync\|sync.sh"
+( crontab -l 2>/dev/null | grep -v "lithos\|sync.sh"
   echo "*/<interval> * * * * /path/to/scripts/sync.sh"
 ) | crontab -
 ```
 
 ### Windows — Task Scheduler
 
-`obsync scheduler install` runs (via Go `exec`):
+`lithos scheduler install` runs (via Go `exec`):
 
 ```
 schtasks /Create /TN "ObsidianSync" /TR "C:\path\to\sync.bat" /SC MINUTE /MO <interval> /F
@@ -358,16 +358,16 @@ schtasks /Delete /TN "ObsidianSync" /F
 ### First time (creating the vaults repo)
 
 ```bash
-go install github.com/<user>/obsidian-sync/cmd/obsync@latest
-obsync init
+go install github.com/<user>/lithos/cmd/lithos@latest
+lithos init
 # follow the prompts
 ```
 
 ### Additional device (joining existing vaults repo)
 
 ```bash
-go install github.com/<user>/obsidian-sync/cmd/obsync@latest
-obsync init
+go install github.com/<user>/lithos/cmd/lithos@latest
+lithos init
 # enter the same private remote URL — init will pull existing vaults
 ```
 
@@ -375,7 +375,7 @@ obsync init
 
 ## `.gitignore` for the Vaults Repo
 
-Created automatically by `obsync init`:
+Created automatically by `lithos init`:
 
 ```gitignore
 # Obsidian workspace state (device-specific — do not sync)
@@ -410,7 +410,7 @@ git commit
 git push origin main
 ```
 
-`obsync status` will show rebase-in-progress state and print the resolution steps.
+`lithos status` will show rebase-in-progress state and print the resolution steps.
 
 ---
 
@@ -424,7 +424,7 @@ ssh-keygen -t ed25519 -C "obsidian-sync-<hostname>"
 ssh -T git@github.com   # verify before relying on the scheduler
 ```
 
-`obsync init` checks for an existing key and warns if none is found.
+`lithos init` checks for an existing key and warns if none is found.
 
 ---
 
@@ -434,7 +434,7 @@ ssh -T git@github.com   # verify before relying on the scheduler
 |---------|-----------|
 | Vault data in public repo | Two-repo split — vault repo is always private |
 | Credentials in config | None stored — auth via SSH keys only |
-| Config file permissions | `obsync init` sets `chmod 600` on the config file |
+| Config file permissions | `lithos init` sets `chmod 600` on the config file |
 | Plaintext notes in Git history | Use a private repo; optionally add `git-crypt` for at-rest encryption |
 | Sync script injection | Config is JSON parsed by the Go binary, not `eval`'d by shell |
 
@@ -444,7 +444,7 @@ ssh -T git@github.com   # verify before relying on the scheduler
 
 | Name | Notes |
 |------|-------|
-| `obsync` | Short for "obsidian sync", already used throughout this doc — check pkg.go.dev for conflicts |
+| `lithos` | Short for "obsidian sync", already used throughout this doc — check pkg.go.dev for conflicts |
 | `lithos` | Greek for stone (obsidian is volcanic glass) — unique, unlikely to conflict, reads well as a CLI command |
 | `vaultsync` | Most self-documenting — anyone reading a crontab immediately knows what it does |
 | `obsctl` | Follows the `*ctl` convention (kubectl, systemctl) — signals a control/management tool |
@@ -455,8 +455,8 @@ ssh -T git@github.com   # verify before relying on the scheduler
 
 ## Future Ideas
 
-- `obsync vault remove <name>` — safely archive and remove a vault.
-- `obsync log` — pretty-print the sync log with filtering.
+- `lithos vault remove <name>` — safely archive and remove a vault.
+- `lithos log` — pretty-print the sync log with filtering.
 - Desktop notifications on sync failure (`notify-send` / `osascript` / Windows toast).
 - Mobile sync: Termux + cron (Android), Working Copy (iOS).
 - Pre-sync hook: run a user-defined script before committing (e.g. export Dataview queries).

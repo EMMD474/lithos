@@ -13,7 +13,7 @@ A cross-platform, self-hosted Obsidian vault sync tool powered by Git.
 [Your vaults repo — private]  your Obsidian notes, synced via Git
 ```
 
-A Go CLI (`obsync`) handles interactive setup and config. Lightweight Bash/Batch scripts handle automatic background sync via the OS scheduler (cron on Linux/macOS, Task Scheduler on Windows).
+A Go CLI (`lithos`) handles interactive setup and config. Lightweight Bash/Batch scripts handle automatic background sync via the OS scheduler (cron on Linux/macOS, Task Scheduler on Windows).
 
 ---
 
@@ -33,14 +33,14 @@ A Go CLI (`obsync`) handles interactive setup and config. Lightweight Bash/Batch
 
 **Option A — via Go toolchain (recommended)**
 ```bash
-go install github.com/<user>/obsidian-sync/cmd/obsync@latest
+go install github.com/<user>/lithos/cmd/lithos@latest
 ```
 
 **Option B — build from source**
 ```bash
 git clone <this-repo-url>
 cd obsidian-sync
-go build -o obsync ./cmd/obsync
+go build -o lithos ./cmd/lithos
 ```
 
 ---
@@ -48,7 +48,7 @@ go build -o obsync ./cmd/obsync
 ## Quick Start
 
 ```bash
-obsync init
+lithos init
 ```
 
 The interactive setup will:
@@ -66,23 +66,23 @@ Then open Obsidian and add a vault pointing to any subdirectory inside your vaul
 
 | Command | Description |
 |---------|-------------|
-| `obsync init` | One-time interactive setup |
-| `obsync sync` | Manually trigger a sync now |
-| `obsync status` | Show config, scheduler, last sync, pending changes |
-| `obsync vault add <name>` | Create a new vault subdirectory |
-| `obsync vault list` | List all vaults |
-| `obsync config show` | Print current config |
-| `obsync config set <key> <value>` | Update a config value |
-| `obsync scheduler install` | (Re-)install the OS scheduler entry |
-| `obsync scheduler remove` | Remove the OS scheduler entry |
+| `lithos init` | One-time interactive setup |
+| `lithos sync` | Manually trigger a sync now |
+| `lithos status` | Show config, scheduler, last sync, pending changes |
+| `lithos vault add <name>` | Create a new vault subdirectory |
+| `lithos vault list` | List all vaults |
+| `lithos config show` | Print current config |
+| `lithos config set <key> <value>` | Update a config value |
+| `lithos scheduler install` | (Re-)install the OS scheduler entry |
+| `lithos scheduler remove` | Remove the OS scheduler entry |
 
 ---
 
 ## Adding a New Device
 
 ```bash
-# install obsync (see Install above), then:
-obsync init
+# install lithos (see Install above), then:
+lithos init
 # enter the same private vaults repo URL — your notes will be pulled automatically
 ```
 
@@ -98,7 +98,7 @@ cat ~/.ssh/id_ed25519.pub   # add this to your Git host's SSH key settings
 ssh -T git@github.com       # verify before relying on the scheduler
 ```
 
-`obsync init` will warn you if no SSH key is detected.
+`lithos init` will warn you if no SSH key is detected.
 
 ---
 
