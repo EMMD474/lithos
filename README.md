@@ -1,46 +1,58 @@
-# obsidian-storage
+# obsidian-sync
 
-A self-hosted, Git-based sync solution for Obsidian vaults. Clone this repo on any device, open the vault in Obsidian, and let `sync.sh` keep everything in sync automatically via cron.
+A public, self-hosted tooling kit for syncing Obsidian vaults across devices using Git.
 
-No third-party sync service required — your Git remote is the single source of truth.
+**Your vault data stays in a separate private repository** — this repo contains only scripts and documentation, so it is safe to fork and share.
+
+---
+
+## How It Works
+
+```
+[This repo — public]      scripts + docs only, zero personal data
+[Your vaults repo — private]  your actual Obsidian notes, synced via Git
+```
+
+`setup.sh` (run once after cloning) creates your private vaults repo wherever you choose, links the two repos via a local config file, and installs a cron job. After that, `sync.sh` runs automatically on a schedule to push and pull changes.
 
 ---
 
 ## Quick Start
 
-### 1. Clone the repository
+### 1. Clone this repo
 
 ```bash
-git clone <remote-url> ~/Workstation/projects/obsidian-storage
+git clone <this-repo-url> ~/obsidian-sync
 ```
 
-### 2. Make the sync script executable
+### 2. Make scripts executable
 
 ```bash
-chmod +x ~/Workstation/projects/obsidian-storage/sync.sh
+chmod +x ~/obsidian-sync/setup.sh ~/obsidian-sync/sync.sh
 ```
 
-### 3. Open your vault in Obsidian
-
-In Obsidian, choose **Open folder as vault** and select:
-
-```
-~/Workstation/projects/obsidian-storage/vaults/<vault-name>
-```
-
-### 4. Set up the cron job
+### 3. Run setup
 
 ```bash
-crontab -e
+~/obsidian-sync/setup.sh
 ```
 
-Add this line (syncs every 5 minutes):
+Setup will:
+- Ask where you want your vaults stored (e.g. `~/obsidian-vaults`)
+- Initialise a Git repo there with an Obsidian-appropriate `.gitignore`
+- Ask for the URL of your **private** remote repo and push the initial commit
+- Write a local config to `~/.obsidian-sync.conf`
+- Install a cron job to sync automatically
+
+### 4. Open Obsidian
+
+Add a vault pointing to a subdirectory inside your vaults directory:
 
 ```
-*/5 * * * * /home/<user>/Workstation/projects/obsidian-storage/sync.sh
+~/obsidian-vaults/<vault-name>/
 ```
 
-### 5. Check the log
+### 5. Monitor sync activity
 
 ```bash
 tail -f ~/.obsidian-sync.log
@@ -48,44 +60,37 @@ tail -f ~/.obsidian-sync.log
 
 ---
 
-## How It Works
+## Adding a New Device
 
-`sync.sh` runs on a cron schedule and:
-
-1. Pulls remote changes (`git pull --rebase`).
-2. Stages all local changes (`git add -A`).
-3. Commits with a timestamped message including the hostname.
-4. Pushes to the remote.
-
-If a conflict occurs, the script aborts and logs the error. See [design.md](design.md) for conflict resolution steps.
-
----
-
-## Repository Layout
-
-```
-obsidian-storage/
-├── README.md           # This file
-├── design.md           # Full design document
-├── sync.sh             # Sync script (run by cron)
-├── .gitignore
-└── vaults/
-    └── <vault-name>/   # Open this folder in Obsidian
-```
+1. Install Git and Obsidian.
+2. Clone this public repo and repeat steps 2–4 above.
+3. When prompted for the remote URL during setup, use the same private vaults repo URL — setup will pull your existing vault data down automatically.
 
 ---
 
 ## SSH Authentication
 
-Cron runs without a terminal, so password-based Git auth will fail. Set up an SSH key and add it to your remote (GitHub, Gitea, etc.):
+Cron runs without a terminal so password auth will not work. Set up an SSH key and register it with your Git host:
 
 ```bash
 ssh-keygen -t ed25519 -C "obsidian-sync"
-cat ~/.ssh/id_ed25519.pub   # add this to your remote's SSH keys
+cat ~/.ssh/id_ed25519.pub   # add to GitHub/Gitea SSH key settings
+ssh -T git@github.com       # verify before relying on cron
 ```
+
+---
+
+## Files
+
+| File | Purpose |
+|------|---------|
+| `setup.sh` | One-time setup: creates vaults repo, installs cron |
+| `sync.sh` | Periodic sync: pull → commit → push (run by cron) |
+| `design.md` | Full design document and architecture details |
+| `~/.obsidian-sync.conf` | Local config (path to your vaults repo, not in this repo) |
 
 ---
 
 ## More Details
 
-See [design.md](design.md) for the full design, conflict handling, security notes, and future ideas.
+See [design.md](design.md) for the full architecture, conflict resolution guide, security notes, and future ideas.
