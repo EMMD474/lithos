@@ -1,4 +1,4 @@
-# obsidian-sync
+# lithos
 
 A cross-platform, self-hosted Obsidian vault sync tool powered by Git.
 
