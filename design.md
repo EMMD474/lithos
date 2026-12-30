@@ -84,14 +84,14 @@ After either option, `lithos` is available as a system command.
 ### Bash (`sync.sh`) — Linux / macOS
 
 - Invoked by cron every N minutes.
-- Reads config, pulls, commits, pushes.
+- Reads config, commits, pulls, pushes.
 - Logs to `~/.obsidian-sync.log`.
 - Thin — all heavy logic lives in the Go CLI, which the script can also call.
 
 ### Batch (`sync.bat`) — Windows
 
 - Invoked by Windows Task Scheduler.
-- Same pull → commit → push logic, written for `cmd.exe`.
+- Same commit → pull → push logic, written for `cmd.exe`.
 - Logs to `%USERPROFILE%\.obsidian-sync.log`.
 - Manual sync: double-click or run from terminal.
 
@@ -108,11 +108,11 @@ One-time interactive setup. Guides the user through:
 3. **Branch name** — default `main`, configurable.
 4. **Sync interval** — how often to sync in minutes (default: 5). Used when installing the scheduler.
 5. **SSH key check** — detects whether an SSH key exists. If not, prints instructions to generate one and warns that cron/Task Scheduler auth will fail without it.
-6. **Scaffold vaults repo** — creates the directory, `git init`, adds `.gitignore`, makes an initial commit, sets the remote, pushes.
-7. **Install scheduler** — detects the OS and installs cron (Linux/macOS) or a Task Scheduler task (Windows) automatically.
-8. **Write config** — saves everything to `~/.config/obsidian-sync/config.json`.
+6. **Set up vaults repo** — if the remote already has content, clones it. Otherwise creates the directory, `git init`, adds `.gitignore`, commits (including any notes already there), sets the remote, pushes.
+7. **Write config** — saves everything to `~/.config/obsidian-sync/config.json`.
+8. **Install scheduler** — cron or a systemd user timer (Linux/macOS), or a Task Scheduler task (Windows). Skip with `--no-scheduler`.
 
-Re-running `lithos init` is safe — it detects existing state and skips steps already done.
+Re-running `lithos init` is safe — it detects existing state and skips steps already done. `--reconfigure` asks the questions again.
 
 ---
 
@@ -215,14 +215,18 @@ Location: `~/.config/obsidian-sync/config.json` (Linux/macOS) / `%APPDATA%\obsid
 ```
 1. Load config — exit with clear error if missing (setup not run)
 2. cd <vaults_dir>
-3. git pull --rebase origin <branch>
-     → on conflict: abort rebase, log error, exit non-zero
-4. git add -A
-5. if staged changes exist:
+3. git add -A
+4. if staged changes exist:
        git commit -m "sync: <timestamp> [<hostname>]"
+5. git pull --rebase origin <branch>
+     (merge instead if there is an unpushed merge commit: a rebase
+      would discard the user's manual conflict resolution)
+     → on conflict: abort, log error, exit non-zero
 6. git push origin <branch>
 7. log success with timestamp
 ```
+
+The commit must come before the pull: `git pull --rebase` refuses to run when tracked files have uncommitted changes.
 
 The Bash and Batch scripts implement this directly (no Go dependency at runtime). The `lithos sync` command runs the same logic through Go. This means:
 - Linux/macOS: cron calls `sync.sh` (no Go required after setup)
@@ -233,41 +237,11 @@ The Bash and Batch scripts implement this directly (no Go dependency at runtime)
 
 ## `sync.sh` — Linux / macOS
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
+See [`scripts/sync.sh`](scripts/sync.sh). It follows the sync logic above and also:
 
-CONF="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian-sync/config.json"
-LOG=$(jq -r '.log_file' "$CONF")
-VAULTS_DIR=$(jq -r '.vaults_dir' "$CONF")
-BRANCH=$(jq -r '.branch' "$CONF")
-TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
-
-log() { echo "[$TIMESTAMP] $*" >> "$LOG"; }
-
-[ -f "$CONF" ] || { echo "Config not found. Run: lithos init" >&2; exit 1; }
-
-cd "$VAULTS_DIR"
-log "--- Sync start ---"
-
-if ! git pull --rebase origin "$BRANCH" >> "$LOG" 2>&1; then
-    log "ERROR: rebase failed. Run: git -C $VAULTS_DIR rebase --abort"
-    git rebase --abort 2>/dev/null || true
-    exit 1
-fi
-
-git add -A
-if git diff --cached --quiet; then
-    log "No local changes."
-else
-    git commit -m "sync: $TIMESTAMP [$(hostname)]" >> "$LOG" 2>&1
-    log "Committed local changes."
-fi
-
-git push origin "$BRANCH" >> "$LOG" 2>&1 && log "--- Sync complete ---" || { log "ERROR: push failed."; exit 1; }
-```
-
-> **Note:** `jq` is used to parse the JSON config. It is a common system tool. If unavailable, the script falls back to a simple `grep`-based parser.
+- takes a lock shared with `lithos sync`, so runs never overlap;
+- refuses to run during an unfinished merge or rebase, on the wrong branch, or outside the repo root;
+- reads the config with `jq`, or `sed` if `jq` is not installed.
 
 ---
 
@@ -298,13 +272,6 @@ echo [%TIMESTAMP%] --- Sync start --- >> "%LOG%"
 
 cd /d "%VAULTS_DIR%"
 
-git pull --rebase origin %BRANCH% >> "%LOG%" 2>&1
-if errorlevel 1 (
-    echo [%TIMESTAMP%] ERROR: rebase failed. >> "%LOG%"
-    git rebase --abort >nul 2>&1
-    exit /b 1
-)
-
 git add -A
 
 git diff --cached --quiet >nul 2>&1
@@ -313,6 +280,13 @@ if errorlevel 1 (
     echo [%TIMESTAMP%] Committed local changes. >> "%LOG%"
 ) else (
     echo [%TIMESTAMP%] No local changes. >> "%LOG%"
+)
+
+git pull --rebase origin %BRANCH% >> "%LOG%" 2>&1
+if errorlevel 1 (
+    echo [%TIMESTAMP%] ERROR: rebase failed. >> "%LOG%"
+    git rebase --abort >nul 2>&1
+    exit /b 1
 )
 
 git push origin %BRANCH% >> "%LOG%" 2>&1
@@ -328,15 +302,17 @@ echo [%TIMESTAMP%] --- Sync complete --- >> "%LOG%"
 
 ## Scheduler Integration
 
-### Linux / macOS — cron
+### Linux / macOS — cron or systemd
 
-`lithos scheduler install` runs:
+`lithos scheduler install` writes `sync.sh` next to the config file, then uses the first scheduler available:
 
-```bash
-( crontab -l 2>/dev/null | grep -v "lithos\|sync.sh"
-  echo "*/<interval> * * * * /path/to/scripts/sync.sh"
-) | crontab -
-```
+1. **cron**, if `crontab` exists. The entry carries a marker, and only marked lines are ever replaced or removed:
+   ```
+   */<interval> * * * * '<config dir>/sync.sh' # lithos-sync
+   ```
+2. **systemd user timer** (`lithos-sync.timer`), for distributions without cron such as Arch. It runs while the user is logged in.
+
+Intervals are 1-59 minutes, or whole hours up to 24.
 
 ### Windows — Task Scheduler
 

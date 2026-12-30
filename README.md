@@ -6,6 +6,8 @@ A cross-platform, self-hosted Obsidian vault sync tool powered by Git.
 
 ---
 
+> **Status:** `init`, `sync` and `scheduler` work on Linux. macOS is untested. `status`, `vault`, `config` and Windows support are not implemented yet.
+
 ## How It Works
 
 ```
@@ -13,7 +15,7 @@ A cross-platform, self-hosted Obsidian vault sync tool powered by Git.
 [Your vaults repo — private]  your Obsidian notes, synced via Git
 ```
 
-A Go CLI (`lithos`) handles interactive setup and config. Lightweight Bash/Batch scripts handle automatic background sync via the OS scheduler (cron on Linux/macOS, Task Scheduler on Windows).
+A Go CLI (`lithos`) handles interactive setup and config. Lightweight Bash/Batch scripts handle automatic background sync via the OS scheduler (cron or systemd on Linux/macOS, Task Scheduler on Windows).
 
 ---
 
@@ -24,7 +26,7 @@ A Go CLI (`lithos`) handles interactive setup and config. Lightweight Bash/Batch
 | Setup CLI | Go + [Cobra](https://github.com/spf13/cobra) |
 | Linux/macOS sync | Bash (`scripts/sync.sh`) |
 | Windows sync | Batch (`scripts/sync.bat`) |
-| Scheduler | cron (Linux/macOS) · Task Scheduler (Windows) |
+| Scheduler | cron or systemd user timer (Linux/macOS) · Task Scheduler (Windows) |
 | Vault storage | Your own private Git repo |
 
 ---
@@ -77,7 +79,7 @@ The interactive setup will:
 2. Ask for the URL of your private vaults Git repo
 3. Scaffold the vaults repo and push an initial commit
 4. Check for an SSH key (required for unattended sync)
-5. Install a cron job (Linux/macOS) or Task Scheduler task (Windows)
+5. Install a cron job or systemd user timer (Linux/macOS) or Task Scheduler task (Windows)
 
 Then open Obsidian and add a vault pointing to any subdirectory inside your vaults directory.
 
